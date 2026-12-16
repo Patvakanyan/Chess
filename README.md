@@ -1,137 +1,147 @@
-# Chess GUI
+<p align="center">
+  <img src="./chess-banner.svg" alt="Chess — A game of precision. Built in C++." width="100%" />
+</p>
 
-A Qt-based graphical chess application backed by the C++ chess engine in
-[`Chess/`](./Chess/).
+<p align="center">
+  <strong>A custom C++ chess engine. A Qt desktop experience. Your next move.</strong>
+</p>
 
-The repository contains two connected parts:
+<p align="center">
+  <code>C++17</code> &nbsp; <code>Qt 6</code> &nbsp; <code>CMake</code> &nbsp; <code>Stockfish / UCI</code>
+</p>
 
-- **GUI application** - Qt Widgets interface, board rendering, mouse-based
-  piece selection, move highlighting, game status messages, and two game
-  modes: local two-player and player versus Stockfish.
-- **Chess engine** - board state, pieces, move validation, check/checkmate,
-  stalemate, castling, en passant, promotion, move history, undo, and terminal
-  gameplay. The engine includes a UCI-based Stockfish integration.
+<p align="center">
+  <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
+  <a href="#on-the-board">Features</a> &nbsp; · &nbsp;
+  <a href="#under-the-hood">Architecture</a> &nbsp; · &nbsp;
+  <a href="./Chess/Readme.md">Engine docs ↗</a>
+</p>
 
-For the engine-specific design and terminal usage, see the
-[Chess engine README](./Chess/Readme.md).
+---
 
-## Requirements
+## On the board
 
-- CMake 3.16 or newer
-- A C++17-compatible compiler
-- Qt 6.4 or newer, including the Widgets and Multimedia modules
-- GNU Make (required only when CMake needs to build the bundled Stockfish
-  fallback)
-- A Stockfish executable on `PATH` is optional. If it is not found, CMake
-  downloads and builds Stockfish during the build.
+Play a friend on the same screen or challenge Stockfish through a graphical interface. Underneath the board, a custom C++ engine manages the position, validates moves, and tracks the game.
 
-## GUI game modes
+| Play | Explore |
+| :--- | :--- |
+| **Local two-player** — share a board with a friend. | **Custom chess logic** — legal moves, check, checkmate, and stalemate. |
+| **Play vs Stockfish** — choose your color and face the engine. | **Special moves** — castling, en passant, and promotion. |
+| **Interactive Qt board** — select pieces with the mouse and see highlighted moves. | **Engine internals** — board state, move history, undo, and terminal gameplay. |
+| **Game feedback** — status messages and optional move sounds. | **Console networking** — a separate client and server for relaying moves. |
 
-When the GUI starts, choose one of the following modes:
+## Quick start
 
-- **Two Players** - two people play locally on the same board. Stockfish is
-  not started in this mode.
-- **Play vs Stockfish** - choose White or Black in Settings. Stockfish plays
-  the opposite color and moves first when you choose Black. The engine move
-  is calculated after each legal human move. Your chosen color is displayed
-  at the bottom of the board.
-
-The GUI reports Stockfish startup and move errors in the game status area.
-If Stockfish is already installed, CMake uses the executable found through
-`PATH`; otherwise the first build downloads and builds it automatically.
-
-Move sounds use the bundled `sound/castle.wav`, a PCM copy of the original
-`sound/castle.mp3`, with Qt's sound-effects player. Enable or disable move
-sounds from Settings before starting a game.
-
-## Build the GUI
-
-On **Fedora**, **Debian/Ubuntu**, or **Arch Linux**, run this from the
-repository root:
+The build script supports **Fedora, Debian/Ubuntu, and Arch Linux**. Use repositories that provide Qt 6.4 or newer, such as Ubuntu 24.04+ or Debian 12+. Keep Arch up to date before installing packages.
 
 ```bash
+git clone https://github.com/Patvakanyan/Chess.git
+cd Chess
 ./build.sh
+./build/appchessGui_2
 ```
 
-The script checks the installed packages, automatically installs missing
-dependencies with the distribution's package manager, and builds the project.
-This includes the compiler, CMake, GNU Make, Qt Widgets, Qt Multimedia, and
-Qt's desktop platform plugins. Package dependencies supply the other system
-libraries. It asks for your `sudo` password only if packages need installing;
-run the build script as your normal user. Installing packages and downloading
-the Stockfish fallback require an internet connection.
+Run the script as your normal user. It checks for dependencies and installs missing packages through your distribution’s package manager, asking for `sudo` only when installation is needed. Package installation and the Stockfish fallback download need an internet connection.
 
-Use a distribution with Qt 6.4 or newer in its configured repositories, such
-as Ubuntu 24.04+ or Debian 12+. Older repositories will not provide a new
-enough Qt. Arch systems should already be up to date before installing packages.
+### Choose your game
 
-To install dependencies separately or preview the missing packages:
+**Two Players** starts a local game without launching Stockfish. **Play vs Stockfish** lets you select White or Black in Settings; Stockfish plays the opposite side and moves first if you choose Black. Your color appears at the bottom of the board.
+
+Move sounds can be switched on or off in Settings before starting. Stockfish startup and move errors appear in the game status area.
+
+### Requirements
+
+| Component | Version / purpose |
+| :--- | :--- |
+| C++ compiler | C++17 support |
+| Qt | 6.4+ with Widgets and Multimedia |
+| CMake | 3.16+ |
+| GNU Make | Required for the bundled Stockfish fallback |
+| Stockfish | Optional on `PATH`; CMake downloads and builds it if absent |
+
+<details>
+<summary><strong>Build options, custom Qt, and manual compilation</strong></summary>
+
+Preview missing dependencies, or install them separately:
 
 ```bash
 ./scripts/install-dependencies.sh --dry-run
 ./scripts/install-dependencies.sh
 ```
 
-To use an existing/custom Qt installation, skip package installation and pass
-any needed CMake options:
+Use an existing Qt installation:
 
 ```bash
 ./build.sh --skip-deps -DCMAKE_PREFIX_PATH=/path/to/Qt/6.x/gcc_64
 ```
 
-`BUILD_DIR` changes the build directory and `JOBS` controls parallel compilation
-(default: `build` and `2`). For example:
+Set the build directory and parallel compilation jobs (defaults: `build` and `2`):
 
 ```bash
 BUILD_DIR=build/release JOBS=4 ./build.sh -DCMAKE_BUILD_TYPE=Release
+./build/release/appchessGui_2
 ```
 
-To build manually after installing the requirements:
+Build manually once dependencies are installed:
 
 ```bash
 cmake -S . -B build
 cmake --build build
-```
-
-The GUI executable is created at:
-
-```text
-build/appchessGui_2
-```
-
-Run it with:
-
-```bash
 ./build/appchessGui_2
 ```
 
-## Run the network client and server
+</details>
 
-The root build also creates a console server and client. Start the server in
-one terminal:
+## Under the hood
+
+The Qt interface links to **`ChessCore`**, a static library containing the chess engine. A GUI controller connects user interactions to the engine, keeping Qt-specific code outside the engine implementation. Stockfish communicates through UCI.
+
+```text
+Qt desktop interface ──► GameController ──► ChessCore ──► Stockfish / UCI
+
+Console client ◄──────► Move-relay server ◄──────► Console client
+```
+
+The console network tools are separate from the GUI. The server relays moves without checking chess legality.
+
+```text
+Chess/
+├── Chess/              Engine, terminal application, and engine tests
+├── src/                Qt views, controller, settings, and dialogs
+├── client/             Console network client
+├── server/             Move-relay server and connection tests
+├── network/            Shared network protocol
+├── scripts/            Dependency installation
+├── sound/              Bundled move audio
+├── main.cpp            GUI entry point
+├── CMakeLists.txt      Root build configuration
+└── build.sh            Dependency setup and build
+```
+
+<details>
+<summary><strong>Run the console client and server</strong></summary>
+
+The root build creates both executables. From the repository root, start the server:
 
 ```bash
 ./build/server/chess_server
 ```
 
-Then start a client in each of two other terminals:
+Open two more terminals and start one client in each:
 
 ```bash
 ./build/client/chess_client
 ```
 
-Clients connect to `127.0.0.1:5555` by default. The first client plays White
-and waits for the second client, which plays Black. Enter moves such as
-`e2e4` when prompted, or `quit` to resign. Closing standard input also resigns
-when it is your turn. The server relays moves without checking chess legality.
+Clients connect to `127.0.0.1:5555` by default. The first plays White and waits for the second, which plays Black. Enter moves such as `e2e4`, or `quit` to resign. Closing standard input also resigns when it is your turn.
 
-You can specify an IPv4 address and port:
+To select an IPv4 address and port:
 
 ```bash
 ./build/client/chess_client 127.0.0.1 5555
 ```
 
-To build only the client independently:
+To build the client independently:
 
 ```bash
 cmake -S client -B client/build
@@ -139,9 +149,12 @@ cmake --build client/build
 ./client/build/chess_client
 ```
 
-## Build and run the terminal engine
+</details>
 
-The engine can also be built independently:
+<details>
+<summary><strong>Build and run the terminal engine</strong></summary>
+
+From the repository root:
 
 ```bash
 cd Chess
@@ -149,50 +162,39 @@ make
 make run
 ```
 
-The terminal workflow starts a game with the human playing White and
-Stockfish playing Black. Run the engine tests with:
+The terminal workflow starts with the human playing White and Stockfish playing Black. For engine design and usage, see the [engine documentation](./Chess/Readme.md).
+
+</details>
+
+## Tests
+
+After configuring and building the root CMake project, run the registered engine and server connection tests:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+<details>
+<summary><strong>Engine tests and Valgrind</strong></summary>
+
+From the repository root, run the engine tests independently:
 
 ```bash
 cd Chess
 make test
 ```
 
-Run the engine under Valgrind:
+Run the terminal engine under Valgrind (requires Valgrind):
 
 ```bash
-cd Chess
 make makeval
 ```
 
-## CMake tests
+</details>
 
-The root CMake project includes the engine test target. After configuring
-and building:
+---
 
-```bash
-ctest --test-dir build --output-on-failure
-```
-
-The dependency installer also has tests that simulate package managers without
-installing system packages (Python 3 is needed only for these tests):
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-## Project layout
-
-```text
-.
-├── Chess/             Chess engine and terminal application
-├── src/               Qt GUI implementation
-├── main.cpp           GUI entry point
-├── CMakeLists.txt     Root GUI and engine build configuration
-└── README.md          Project documentation
-```
-
-## Development notes
-
-The GUI uses `ChessCore` from the engine as a static library. The GUI
-controller communicates with the engine and keeps Qt-specific code outside
-the engine implementation.
+<p align="center">
+  Built by <a href="https://github.com/Patvakanyan"><strong>Alen Patvakanyan</strong></a><br />
+  <sub>From the first pawn move to the final checkmate.</sub>
+</p>

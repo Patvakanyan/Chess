@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="title desc">
+  <title id="title">Chess</title>
+  <desc id="desc">A game of precision. Built in C++. A gold knight on a dark chessboard.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101b25"/><stop offset="1" stop-color="#202d34"/></linearGradient>
+    <pattern id="board" width="80" height="80" patternUnits="userSpaceOnUse"><rect width="80" height="80" fill="#24343b"/><path d="M0 0h40v40H0zM40 40h40v40H40z" fill="#dcbf83" fill-opacity=".14"/></pattern>
+  </defs>
+  <rect width="1280" height="420" rx="20" fill="url(#bg)"/>
+  <path d="M0 397h1280" stroke="#dcbf83" stroke-opacity=".23"/>
+  <path d="M56 58h44" stroke="#dcbf83" stroke-width="3"/>
+  <text x="56" y="101" fill="#dcbf83" font-family="DejaVu Sans Mono,monospace" font-size="14" letter-spacing="4">ENGINE / INTERFACE / PLAY</text>
+  <text x="49" y="225" fill="#faf6ed" font-family="DejaVu Sans,Arial,sans-serif" font-size="116" font-weight="700" letter-spacing="-5">Chess<tspan fill="#dcbf83">.</tspan></text>
+  <text x="57" y="279" fill="#c2ccd0" font-family="DejaVu Sans,Arial,sans-serif" font-size="25">A game of precision. Built in C++.</text>
+  <text x="57" y="355" fill="#dcbf83" font-family="DejaVu Sans Mono,monospace" font-size="14" letter-spacing="2">C++17   /   QT 6   /   STOCKFISH</text>
+  <rect x="877" y="47" width="320" height="320" rx="8" fill="url(#board)" stroke="#dcbf83" stroke-opacity=".25"/>
+  <g transform="translate(916 80) scale(1.25)" fill="none" stroke="#e6ca91" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M35 165h124M43 151h108l8 14H35z"/>
+    <path d="M57 151c-2-23 5-39 25-56L61 99 45 85l29-40 28-8 11-19 12 26c22 16 31 35 26 61l-9 46z" fill="#253b43"/>
+    <path d="M74 45l2-21 26 13M61 99l35-22M103 105c19-15 25-30 19-44"/>
+    <circle cx="99" cy="57" r="4" fill="#e6ca91" stroke="none"/>
+  </g>
+  <text x="897" y="345" fill="#ae9c79" font-family="DejaVu Sans Mono,monospace" font-size="12" letter-spacing="2">YOUR NEXT MOVE.</text>
+</svg>
