@@ -256,27 +256,32 @@ QString GameController::statusText() const
 
 void GameController::announceGameEndIfAny()
 {
+	QString title;
+	QString details;
 	switch (m_game.getResult())
 	{
 	case ChessGameResult::Checkmate:
 	{
 		const Color turn = m_game.getCurrentTurn();
-		clearSelection();
 		const QString winner = (turn == Color::White) ? tr("Black") : tr("White");
-		emit statusChanged(tr("Checkmate \xE2\x80\x94 %1 wins!").arg(winner));
-		return;
+		title = tr("Game over");
+		details = tr("Checkmate \xE2\x80\x94 %1 wins!").arg(winner);
+		break;
 	}
 	case ChessGameResult::Stalemate:
-		clearSelection();
-		emit statusChanged(tr("Stalemate \xE2\x80\x94 draw."));
-		return;
+		title = tr("Stalemate");
+		details = tr("Draw \xE2\x80\x94 no legal moves.");
+		break;
 	case ChessGameResult::Draw:
-		clearSelection();
-		emit statusChanged(tr("Draw by the 50-move rule."));
-		return;
+		title = tr("Draw");
+		details = tr("Draw by the 50-move rule.");
+		break;
 	default:
 		return;
 	}
+	clearSelection();
+	m_scene->showGameResult(title, details);
+	emit statusChanged(details);
 }
 
 void GameController::clearSelection()

@@ -1,4 +1,5 @@
 #include "include/ChessServer.hpp"
+#include "include/GameSession.hpp"
 
 #include <cerrno>
 #include <iostream>
@@ -23,7 +24,8 @@ void ChessServer::startServer()
 	{
 		setupServer();
 		waitForClients();
-		relayMessages();
+		GameSession session(*whiteClient, *blackClient);
+		session.run();
 	}
 	catch (...)
 	{
@@ -73,38 +75,6 @@ void ChessServer::waitForClients()
 	std::cout << "Black connected\n";
 	whiteClient->sendLine({MessageType::Role, "COLOR WHITE"});
 	blackClient->sendLine({MessageType::Role, "COLOR BLACK"});
-}
-
-void ChessServer::relayMessages()
-{
-	const auto relayMessage = [](ClientConnection &sender, ClientConnection &receiver,
-								const char *playerName)
-	{
-		Message message{};
-		try
-		{
-			message = sender.receiveLine();
-		}
-		catch (const ClientConnection::ConnectionClosed &)
-		{
-			std::cout << playerName << " disconnected\n";
-			return false;
-		}
-		std::cout << "Received from " << playerName << ": "
-			<< Protocol::toString(message.type) << ':' << message.data << '\n';
-		receiver.sendLine(message);
-		if (message.type == MessageType::GameOver)
-		{
-			std::cout << "Game over message received from " << playerName << ". Ending relay.\n";
-			return false;
-		}
-		return true;
-	};
-
-	while (relayMessage(*whiteClient, *blackClient, "White") &&
-		   relayMessage(*blackClient, *whiteClient, "Black"))
-	{
-	}
 }
 
 void ChessServer::stopServer() noexcept

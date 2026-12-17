@@ -1,0 +1,10 @@
+{
+	"files.autoSave": "afterDelay",
+	"files.autoSaveDelay": 1000,
+	// Keep automatic formatting from moving code while editing.
+	"editor.formatOnType": false,
+	"editor.formatOnSave": false,
+	"[c]": {
+		"editor.formatOnSave": false
+	}
+}

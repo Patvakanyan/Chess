@@ -18,7 +18,6 @@ private:
 
 	void setupServer();
 	void waitForClients();
-	void relayMessages();
 
 public:
 	explicit ChessServer(uint16_t port);

@@ -5,11 +5,15 @@
 #include <QFont>
 #include <QGraphicsEllipseItem>
 #include <QGraphicsPathItem>
+#include <QGraphicsRectItem>
 #include <QGraphicsSceneMouseEvent>
 #include <QGraphicsSimpleTextItem>
+#include <QGraphicsTextItem>
 #include <QGuiApplication>
 #include <QPainter>
 #include <QPen>
+#include <QTextDocument>
+#include <QTextOption>
 #include <QVariantAnimation>
 
 #include <cmath>
@@ -97,6 +101,38 @@ QPointF ChessScene::squareCenter(int row, int column)
 {
 	return QPointF(column * kSquareSize + kSquareSize / 2.0,
 				   row * kSquareSize + kSquareSize / 2.0);
+}
+
+void ChessScene::showGameResult(const QString &title, const QString &details)
+{
+	delete m_resultOverlay;
+	const qreal width = kBoardPixels - 128;
+	const qreal height = 160;
+	auto *panel = new QGraphicsRectItem(0, 0, width, height);
+	panel->setPos(64, (kBoardPixels - height) / 2);
+	panel->setBrush(QColor(31, 41, 36, 245));
+	panel->setPen(QPen(QColor(241, 224, 194), 2));
+	panel->setZValue(ZLabel + 10);
+	addItem(panel);
+	m_resultOverlay = panel;
+
+	const auto addLine = [panel, width](const QString &text, int fontSize, bool bold, qreal y)
+	{
+		auto *label = new QGraphicsTextItem(panel);
+		QFont font;
+		font.setPixelSize(fontSize);
+		font.setBold(bold);
+		label->setFont(font);
+		label->setDefaultTextColor(QColor(247, 230, 196));
+		label->setTextWidth(width - 32);
+		QTextOption option;
+		option.setAlignment(Qt::AlignCenter);
+		label->document()->setDefaultTextOption(option);
+		label->setPlainText(text);
+		label->setPos(16, y);
+	};
+	addLine(title, 36, true, 26);
+	addLine(details, 22, false, 88);
 }
 
 QPointF ChessScene::displayedSquareCenter(int row, int column) const

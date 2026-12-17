@@ -28,7 +28,7 @@ Play a friend on the same screen or challenge Stockfish through a graphical inte
 | **Local two-player** — share a board with a friend. | **Custom chess logic** — legal moves, check, checkmate, and stalemate. |
 | **Play vs Stockfish** — choose your color and face the engine. | **Special moves** — castling, en passant, and promotion. |
 | **Interactive Qt board** — select pieces with the mouse and see highlighted moves. | **Engine internals** — board state, move history, undo, and terminal gameplay. |
-| **Game feedback** — status messages and optional move sounds. | **Console networking** — a separate client and server for relaying moves. |
+| **Game feedback** — status messages and optional move sounds. | **Console networking** — validated moves, turn enforcement, and resignation at any time. |
 
 ## Quick start
 
@@ -99,17 +99,17 @@ The Qt interface links to **`ChessCore`**, a static library containing the chess
 ```text
 Qt desktop interface ──► GameController ──► ChessCore ──► Stockfish / UCI
 
-Console client ◄──────► Move-relay server ◄──────► Console client
+Console client ◄──────► GameSession / ChessCore ◄──────► Console client
 ```
 
-The console network tools are separate from the GUI. The server relays moves without checking chess legality.
+The console network tools are separate from the GUI. The server uses ChessCore to validate moves and determine game results, and monitors both players with `select()` so resignation and disconnects are handled regardless of turn.
 
 ```text
 Chess/
 ├── Chess/              Engine, terminal application, and engine tests
 ├── src/                Qt views, controller, settings, and dialogs
 ├── client/             Console network client
-├── server/             Move-relay server and connection tests
+├── server/             Game sessions, move validation, and network tests
 ├── network/            Shared network protocol
 ├── scripts/            Dependency installation
 ├── sound/              Bundled move audio
@@ -133,7 +133,21 @@ Open two more terminals and start one client in each:
 ./build/client/chess_client
 ```
 
-Clients connect to `127.0.0.1:5555` by default. The first plays White and waits for the second, which plays Black. Enter moves such as `e2e4`, or `quit` to resign. Closing standard input also resigns when it is your turn.
+Clients connect to `127.0.0.1:5555` by default. The first client plays White
+and waits for the second client, which plays Black. Enter moves such as
+`e2e4` when prompted, or `quit` to resign at any time, including during the
+opponent's turn. Closing standard input also resigns once queued moves have
+been sent. The server validates moves and confirms accepted moves to
+both players. Illegal moves return an error so the same player can retry.
+For promotion, add `q`, `r`, `b`, or `n`, for example `a7a8q`.
+
+After assigning roles, the server broadcasts the initial `STATE:<FEN>`.
+Each accepted move produces one `MOVE:<move>` for both clients, including its
+sender. Clients apply the confirmed move once to their local chess game and
+determine whose turn it is from that game. They do not apply outgoing requests.
+The server sends no further FEN during normal play. After the final confirmed
+move, it sends `GAME_OVER:<result>`; clients detect the terminal position locally
+and wait for this result without prompting for another move.
 
 To select an IPv4 address and port:
 
@@ -168,7 +182,7 @@ The terminal workflow starts with the human playing White and Stockfish playing 
 
 ## Tests
 
-After configuring and building the root CMake project, run the registered engine and server connection tests:
+After configuring and building the root CMake project, run the registered engine, protocol, promotion, game session, and client tests:
 
 ```bash
 ctest --test-dir build --output-on-failure

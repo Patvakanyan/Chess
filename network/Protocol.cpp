@@ -36,6 +36,11 @@ std::string Protocol::serialize(const Message &message)
 
 Message Protocol::parse(const std::string &message)
 {
+	const std::size_t lineSize = message.size() -
+		(!message.empty() && message.back() == '\n' ? 1 : 0);
+	if (message.find_first_of("\r\n") < lineSize)
+		throw std::invalid_argument("Message must not contain embedded line breaks");
+
 	if (message.empty())
 		return {MessageType::UNKNOWN, "Empty message"};
 

@@ -63,6 +63,7 @@ public:
 	void highlightSquares(const QVector<QPoint> &squares,
 						  const QVector<QPoint> &castleSquares = {});
 	void clearHighlights();
+	void showGameResult(const QString &title, const QString &details);
 	static QPixmap pieceIcon(PieceKind kind, bool white, int size);
 	// Center of a square in the displayed grid, with row 0 at the top.
 	static QPointF squareCenter(int row, int column);
@@ -99,4 +100,5 @@ private:
 	ItemGrid m_items{};
 	QHash<int, QPainterPath> m_glyphCache;
 	QVector<QGraphicsItem *> m_highlightItems;
+	QGraphicsItem *m_resultOverlay = nullptr;
 };

@@ -6,7 +6,7 @@
 class ChessClient
 {
 public:
-	ChessClient(std::string serverIp, std::uint16_t serverPort);
+	explicit ChessClient(std::string serverIp, std::uint16_t serverPort);
 	~ChessClient();
 
 	ChessClient(const ChessClient &) = delete;
