@@ -14,7 +14,7 @@
   <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
   <a href="#on-the-board">Features</a> &nbsp; · &nbsp;
   <a href="#under-the-hood">Architecture</a> &nbsp; · &nbsp;
-  <a href="./Chess/Readme.md">Engine docs ↗</a>
+  <a href="./chessEngine/Readme.md">Engine docs ↗</a>
 </p>
 
 ---
@@ -106,7 +106,7 @@ The console network tools are separate from the GUI. The server uses ChessCore t
 
 ```text
 Chess/
-├── Chess/              Engine, terminal application, and engine tests
+├── chessEngine/        Engine, terminal application, and engine tests
 ├── src/                Qt views, controller, settings, and dialogs
 ├── client/             Console network client
 ├── server/             Game sessions, move validation, and network tests
@@ -171,12 +171,12 @@ cmake --build client/build
 From the repository root:
 
 ```bash
-cd Chess
+cd chessEngine
 make
 make run
 ```
 
-The terminal workflow starts with the human playing White and Stockfish playing Black. For engine design and usage, see the [engine documentation](./Chess/Readme.md).
+The terminal workflow starts with the human playing White and Stockfish playing Black. For engine design and usage, see the [engine documentation](./chessEngine/Readme.md).
 
 </details>
 
@@ -194,7 +194,7 @@ ctest --test-dir build --output-on-failure
 From the repository root, run the engine tests independently:
 
 ```bash
-cd Chess
+cd chessEngine
 make test
 ```
 

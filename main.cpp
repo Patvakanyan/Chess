@@ -1,4 +1,4 @@
-#include "src/mainwindow.h"
+#include "src/MainWindow.hpp"
 
 #include <QApplication>
 #include <QLoggingCategory>

@@ -10,8 +10,8 @@ compile_commands.json
 *.d
 
 # Compiled binaries and libraries
-Chess/Chess
-Chess/Chess_tests
+chessEngine/Chess
+chessEngine/Chess_tests
 *.o
 *.a
 *.so

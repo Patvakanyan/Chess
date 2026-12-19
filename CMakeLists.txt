@@ -21,7 +21,7 @@ endif()
 
 qt_standard_project_setup()
 
-add_subdirectory(Chess)
+add_subdirectory(chessEngine)
 add_subdirectory(server)
 add_subdirectory(client)
 
@@ -31,21 +31,25 @@ endif()
 
 qt_add_executable(appchessGui_2
     main.cpp
-    src/ChessScene.cpp
-    src/ChessScene.hpp
-    src/ChessView.cpp
-    src/PromotionDialog.hpp
-    src/PromotionDialog.cpp
-    src/ChessView.hpp
-    src/GameController.cpp
-    src/GameController.hpp
-    src/mainwindow.cpp
-    src/mainwindow.h
-    src/GameMode.hpp
-    src/StartPage.cpp
-    src/StartPage.hpp
-    src/SettingsPage.cpp
-    src/SettingsPage.hpp
+    src/MainWindow.cpp
+    src/MainWindow.hpp
+    src/board/ChessScene.cpp
+    src/board/ChessScene.hpp
+    src/board/ChessView.cpp
+    src/board/ChessView.hpp
+    src/board/PromotionDialog.cpp
+    src/board/PromotionDialog.hpp
+    src/game/GameController.cpp
+    src/game/GameController.hpp
+    src/game/GameMode.hpp
+    src/game/GamePanel.cpp
+    src/game/GamePanel.hpp
+    src/pages/SettingsPage.cpp
+    src/pages/SettingsPage.hpp
+    src/pages/StartPage.cpp
+    src/pages/StartPage.hpp
+    src/theme/Theme.cpp
+    src/theme/Theme.hpp
 )
 
 qt_add_resources(appchessGui_2 move_sounds
@@ -59,6 +63,8 @@ set_target_properties(appchessGui_2 PROPERTIES
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
 )
+
+target_include_directories(appchessGui_2 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 target_link_libraries(appchessGui_2
     PRIVATE

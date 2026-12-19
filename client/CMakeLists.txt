@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 project(ChessClient LANGUAGES CXX)
 
 if(NOT TARGET ChessCore)
-    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Chess" "${CMAKE_CURRENT_BINARY_DIR}/Chess")
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../chessEngine" "${CMAKE_CURRENT_BINARY_DIR}/chessEngine")
 endif()
 
 add_executable(chess_client
