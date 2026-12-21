@@ -6,6 +6,9 @@
 
 #include <QObject>
 #include <QString>
+#include <QTimer>
+
+#include <vector>
 
 class QSoundEffect;
 
@@ -25,16 +28,20 @@ public:
 	};
 
 	explicit GameController(ChessScene *scene, QWidget *parent, GameMode mode,
-		int stockfishDepth, bool soundEnabled, Color playerColor);
+		int stockfishDepth, bool soundEnabled, Color playerColor,
+		const std::optional<std::string> &fen = std::nullopt);
 
 	int latestIndex() const { return static_cast<int>(m_frames.size()) - 1; }
+	qint64 startingMoveNumber() const { return m_startingMoveNumber; }
 	int viewedIndex() const { return m_viewedIndex; }
 	const Frame &frame(int index) const { return m_frames.at(index); }
-	const QString &computerMove() const { return m_computerMove; }
+	QString computerMove() const;
 	QString statusText() const;
 	bool hasError() const { return !m_engineError.isEmpty(); }
 
 	void viewPosition(int index);
+	bool canUndo() const;
+	void undoMove();
 	void setSoundEnabled(bool enabled);
 
 signals:
@@ -50,11 +57,12 @@ private:
 	void trySelect(const Position &position);
 	void clearSelection();
 	void playEngineMoveIfNeeded();
+	void playEngineMove();
 	void playMoveSound() const;
 	void recordPosition();
 	QString resultText() const;
 
-	bool m_engineThinking = false;
+	QTimer m_engineTimer;
 	bool m_engineAvailable = true;
 	bool m_choosingPromotion = false;
 	Game m_game;
@@ -64,8 +72,9 @@ private:
 	QSoundEffect *m_moveSound = nullptr;
 	ChessScene *m_scene;
 	std::optional<Position> m_selected;
+	std::vector<Position> m_legalMoves;
 	QVector<Frame> m_frames;
 	int m_viewedIndex = -1;
+	qint64 m_startingMoveNumber = 1;
 	QString m_engineError;
-	QString m_computerMove;
 };

@@ -9,7 +9,7 @@ namespace Theme
 {
 	enum class Icon
 	{
-		Home, Local, Computer, Settings, Sun, Moon, Plus, Flip, Arrow
+		Home, Local, Computer, Settings, Sun, Moon, Plus, Flip, Arrow, Undo
 	};
 
 	struct Colors

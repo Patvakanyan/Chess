@@ -92,4 +92,4 @@ bool isFiftyMoveRuleDraw(int halfMoveClock)
 	return halfMoveClock >= 100;
 }
 
-} // namespace ChessGameRules
+}

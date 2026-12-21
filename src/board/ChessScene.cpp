@@ -1,6 +1,8 @@
 #include "ChessScene.hpp"
 #include "theme/Theme.hpp"
 
+#include <cctype>
+#include <stdexcept>
 #include <QApplication>
 #include <QGraphicsSceneMouseEvent>
 #include <QGraphicsSimpleTextItem>
@@ -9,6 +11,7 @@
 
 namespace
 {
+	constexpr int kCoordinateMargin = 28;
 	constexpr int kGlyphReferenceSize = 100;
 	constexpr char kFiles[] = "abcdefgh";
 	const QColor kWhitePieceFill(0xf3, 0xe5, 0xc8);
@@ -58,10 +61,36 @@ namespace
 	}
 }
 
+PieceView PieceView::fromFenChar(char symbol)
+{
+	const bool white = std::isupper(static_cast<unsigned char>(symbol)) != 0;
+	switch (std::toupper(static_cast<unsigned char>(symbol)))
+	{
+	case 'K': return {PieceKind::King, white};
+	case 'Q': return {PieceKind::Queen, white};
+	case 'R': return {PieceKind::Rook, white};
+	case 'B': return {PieceKind::Bishop, white};
+	case 'N': return {PieceKind::Knight, white};
+	case 'P': return {PieceKind::Pawn, white};
+	default: throw std::invalid_argument("Unknown FEN piece");
+	}
+}
+
+void ChessScene::showLayout(const std::array<std::array<char, 8>, 8> &layout)
+{
+	PositionView view;
+	for (int row = 0; row < kBoardSize; ++row)
+		for (int col = 0; col < kBoardSize; ++col)
+			if (const char symbol = layout[row][col])
+				view.board[row][col] = PieceView::fromFenChar(symbol);
+	showPosition(view);
+}
+
 ChessScene::ChessScene(QObject *parent, bool blackAtBottom)
 	: QGraphicsScene(parent), m_blackAtBottom(blackAtBottom)
 {
-	setSceneRect(0, 0, kBoardPixels, kBoardPixels);
+	setSceneRect(-kCoordinateMargin, 0, kBoardPixels + kCoordinateMargin, kBoardPixels + kCoordinateMargin);
+	addRect(sceneRect(), Qt::NoPen, Theme::darkSquare.darker(230))->setZValue(Square - 1);
 	drawBoardSquares();
 	drawCoordinates();
 }
@@ -109,16 +138,17 @@ void ChessScene::drawCoordinates()
 	{
 		const int fileIndex = m_blackAtBottom ? kBoardSize - 1 - index : index;
 		auto *file = addSimpleText(QString(QLatin1Char(kFiles[fileIndex])), font);
-		file->setPos((index + 1) * kSquareSize - file->boundingRect().width() - 5,
-			kBoardPixels - file->boundingRect().height() - 2);
-		file->setBrush(Theme::darkSquare.darker(330));
+		file->setPos(index * kSquareSize + (kSquareSize - file->boundingRect().width()) / 2,
+			kBoardPixels + (kCoordinateMargin - file->boundingRect().height()) / 2);
+		file->setBrush(Theme::lightSquare);
 		file->setZValue(Coordinate);
 		m_coordinates.push_back(file);
 
 		const int rankNumber = m_blackAtBottom ? index + 1 : kBoardSize - index;
 		auto *rank = addSimpleText(QString::number(rankNumber), font);
-		rank->setPos(5, index * kSquareSize + 2);
-		rank->setBrush(Theme::darkSquare.darker(330));
+		rank->setPos(-(kCoordinateMargin + rank->boundingRect().width()) / 2,
+			index * kSquareSize + (kSquareSize - rank->boundingRect().height()) / 2);
+		rank->setBrush(Theme::lightSquare);
 		rank->setZValue(Coordinate);
 		m_coordinates.push_back(rank);
 	}

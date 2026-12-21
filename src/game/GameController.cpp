@@ -6,7 +6,6 @@
 #include "chess/utils/ChessUtils.hpp"
 
 #include <QSoundEffect>
-#include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
@@ -47,7 +46,7 @@ namespace
 }
 
 GameController::GameController(ChessScene *scene, QWidget *parent, GameMode mode,
-	int stockfishDepth, bool soundEnabled, Color playerColor)
+	int stockfishDepth, bool soundEnabled, Color playerColor, const std::optional<std::string> &fen)
 	: QObject(parent),
 	  m_mode(mode),
 	  m_playerColor(playerColor),
@@ -57,23 +56,28 @@ GameController::GameController(ChessScene *scene, QWidget *parent, GameMode mode
 	connect(m_scene, &ChessScene::squareClicked, this, &GameController::onSquareClicked);
 	connect(m_scene, &ChessScene::dragStarted, this, &GameController::onDragStarted);
 	connect(m_scene, &ChessScene::squareDropped, this, &GameController::onSquareDropped);
+	m_engineTimer.setSingleShot(true);
+	connect(&m_engineTimer, &QTimer::timeout, this, &GameController::playEngineMove);
 
 	setSoundEnabled(soundEnabled);
+	if (fen)
+		m_game.startFromFen(*fen);
+	else
+		m_game.startGame(false);
+	m_startingMoveNumber = m_game.fullMoveNumber();
 	if (m_mode == GameMode::VsStockfish)
 	{
 		try
 		{
-			m_game.startGame(true); // White moves first
+			m_game.getStockfishEngine().startEngine();
 		}
 		catch (const std::exception &)
 		{
+			if (fen)
+				throw std::runtime_error("Stockfish could not start.");
 			m_engineAvailable = false;
 			m_engineError = tr("Stockfish could not start.");
 		}
-	}
-	else
-	{
-		m_game.startGame(false);
 	}
 	recordPosition();
 	playEngineMoveIfNeeded();
@@ -106,14 +110,13 @@ bool GameController::canInteract() const
 {
 	return m_viewedIndex == latestIndex() && !m_choosingPromotion &&
 		(m_mode != GameMode::VsStockfish || m_game.getCurrentTurn() == m_playerColor) &&
-		!m_game.isGameOver() && !m_engineThinking;
+		!m_game.isGameOver() && !m_engineTimer.isActive();
 }
 
 bool GameController::tryMoveSelected(const Position &destination)
 {
 	const Position from = *m_selected;
-	const std::vector<Position> legal = m_game.legalMovesFrom(from);
-	if (std::find(legal.begin(), legal.end(), destination) == legal.end())
+	if (std::find(m_legalMoves.begin(), m_legalMoves.end(), destination) == m_legalMoves.end())
 		return false;
 
 	PieceType promotionType = PieceType::NONE;
@@ -148,34 +151,30 @@ void GameController::playEngineMoveIfNeeded()
 	if (m_mode != GameMode::VsStockfish ||
 		m_game.getCurrentTurn() == m_playerColor ||
 		!m_engineAvailable ||
-		m_engineThinking ||
+		m_engineTimer.isActive() ||
 		m_game.isGameOver())
 	{
 		return;
 	}
 
-	m_engineThinking = true;
+	m_engineTimer.start(500);
+}
 
-	QTimer::singleShot(500, this, [this]()
+void GameController::playEngineMove()
+{
+	try
 	{
-		try
-		{
-			StockfishEngine &engine = m_game.getStockfishEngine();
-			const Move move = engine.getBestMove(m_game.getFEN(), m_stockfishDepth);
-
-			m_game.makeMove(move.getFrom(), move.getTo(), move.getPromotionType());
-			m_engineThinking = false;
-			m_computerMove = notationOf(*m_game.getLastMove(), m_game.getBoard());
-			playMoveSound();
-			recordPosition();
-		}
-		catch (const std::exception &)
-		{
-			m_engineThinking = false;
-			m_engineError = tr("Stockfish could not complete its move.");
-			emit presentationChanged();
-		}
-	});
+		StockfishEngine &engine = m_game.getStockfishEngine();
+		const Move move = engine.getBestMove(m_game.getFEN(), m_stockfishDepth);
+		m_game.makeMove(move.getFrom(), move.getTo(), move.getPromotionType());
+		playMoveSound();
+		recordPosition();
+	}
+	catch (const std::exception &)
+	{
+		m_engineError = tr("Stockfish could not complete its move.");
+		emit presentationChanged();
+	}
 }
 
 void GameController::setSoundEnabled(bool enabled)
@@ -207,9 +206,10 @@ void GameController::trySelect(const Position &position)
 		return;
 	}
 
+	m_legalMoves = m_game.legalMovesFrom(position);
 	m_selected = position;
 	QVector<QPoint> targets;
-	for (const Position &to : m_game.legalMovesFrom(position))
+	for (const Position &to : m_legalMoves)
 		targets.push_back(squareOf(to));
 	m_scene->showSelection(squareOf(position), targets);
 }
@@ -217,6 +217,7 @@ void GameController::trySelect(const Position &position)
 void GameController::clearSelection()
 {
 	m_selected.reset();
+	m_legalMoves.clear();
 	m_scene->showSelection(std::nullopt);
 }
 
@@ -230,6 +231,37 @@ void GameController::viewPosition(int index)
 	m_scene->setInteractive(index == latestIndex() && !m_game.isGameOver());
 	m_scene->showPosition(frame(index).position);
 	emit presentationChanged();
+}
+
+bool GameController::canUndo() const
+{
+	const int firstPlayerPosition = m_mode == GameMode::VsStockfish && frame(0).turn != m_playerColor ? 1 : 0;
+	return !m_choosingPromotion && m_viewedIndex == latestIndex() && latestIndex() > firstPlayerPosition;
+}
+
+void GameController::undoMove()
+{
+	if (!canUndo())
+		return;
+
+	m_engineTimer.stop();
+	do
+	{
+		m_game.undoMove();
+		m_frames.removeLast();
+	} while (m_mode == GameMode::VsStockfish && m_game.getCurrentTurn() != m_playerColor);
+
+	if (m_engineAvailable)
+		m_engineError.clear();
+	viewPosition(latestIndex());
+}
+
+QString GameController::computerMove() const
+{
+	if (m_mode != GameMode::VsStockfish || latestIndex() == 0)
+		return {};
+	const int index = m_game.getCurrentTurn() == m_playerColor ? latestIndex() : latestIndex() - 1;
+	return frame(index).notation;
 }
 
 void GameController::recordPosition()

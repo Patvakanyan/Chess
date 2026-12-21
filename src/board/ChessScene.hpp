@@ -18,6 +18,7 @@ struct PieceView
 {
 	PieceKind kind;
 	bool white;
+	static PieceView fromFenChar(char symbol);
 };
 
 class ChessScene : public QGraphicsScene
@@ -41,8 +42,10 @@ public:
 
 	explicit ChessScene(QObject *parent = nullptr, bool blackAtBottom = false);
 
+	void showLayout(const std::array<std::array<char, 8>, 8> &layout);
 	void showPosition(const PositionView &position, bool animate = false);
 	void showSelection(std::optional<QPoint> selected, const QVector<QPoint> &targets = {});
+	std::optional<QPoint> boardSquare(const QPointF &point) const;
 	void flip();
 	bool blackAtBottom() const { return m_blackAtBottom; }
 	void setInteractive(bool interactive);
@@ -68,7 +71,6 @@ private:
 	void drawBoardSquares();
 	void drawCoordinates();
 	QPointF displayedCenter(QPoint square) const;
-	std::optional<QPoint> boardSquare(const QPointF &point) const;
 	QGraphicsPathItem *pieceItem(QPoint square) const;
 	QGraphicsPathItem *createPieceItem(const PieceView &piece, QPoint square);
 	const QPainterPath &glyphPath(PieceKind kind);

@@ -173,6 +173,62 @@ namespace
 		return false;
 	}
 
+	bool undoRestoresCastlingRightsAndMoveCounters()
+	{
+		const std::string fen = "r3k2r/8/8/8/8/8/8/R3K2R w Kq - 37 12";
+		Game game;
+		game.FENToBoard(fen);
+		game.makeMove(Position("e1"), Position("g1"));
+		if (game.getBoard().kingPosition(Color::White) != Position("g1"))
+			return false;
+		game.undoMove();
+		return game.getBoard().kingPosition(Color::White) == Position("e1") &&
+			   game.getFEN() == fen && game.canCastle(Color::White, true) &&
+			   !game.canCastle(Color::White, false) && game.getHalfMoveClock() == 37;
+	}
+
+	bool kingPositionFollowsTrialMoves()
+	{
+		Game game;
+		game.startGame(false);
+		game.FENToBoard("k3r3/8/8/8/8/8/4K3/8 w - - 0 1");
+		const Board &board = game.getBoard();
+		const Position start("e2"), escape("f2"), attacked("e3");
+		const auto legal = game.legalMovesFrom(start);
+		if (board.kingPosition(Color::Black) != Position("a8") ||
+			board.kingPosition(Color::White) != start ||
+			std::find(legal.begin(), legal.end(), escape) == legal.end() ||
+			std::find(legal.begin(), legal.end(), attacked) != legal.end())
+			return false;
+		game.makeMove(start, escape);
+		if (board.kingPosition(Color::White) != escape || ChessAttackUtils::isInCheck(board, Color::White))
+			return false;
+		game.undoMove();
+		return board.kingPosition(Color::White) == start && ChessAttackUtils::isInCheck(board, Color::White);
+	}
+
+	bool undoRestoresEnPassant()
+	{
+		const std::string fen = "4k3/3p4/8/4P3/8/8/8/4K3 b - - 7 12";
+		Game game;
+		game.FENToBoard(fen);
+		game.makeMove(Position("d7"), Position("d5"));
+		const std::string beforeCapture = game.getFEN();
+
+		game.makeMove(Position("e1"), Position("f1"));
+		game.undoMove();
+		if (game.getFEN() != beforeCapture)
+			return false;
+
+		game.makeMove(Position("e5"), Position("d6"));
+		game.undoMove();
+		if (game.getFEN() != beforeCapture)
+			return false;
+
+		game.undoMove();
+		return game.getFEN() == fen && game.getLastMove() == nullptr;
+	}
+
 	const std::vector<PieceType> promotionChoices = {
 		PieceType::QUEEN, PieceType::ROOK, PieceType::BISHOP, PieceType::KNIGHT};
 
@@ -249,7 +305,7 @@ namespace
 			   game.getCurrentTurn() == Color::White &&
 			   ChessAttackUtils::isInCheck(game.getBoard(), Color::White) &&
 			   game.legalMovesFrom(Position("a7")).empty() &&
-			   game.getFEN() == "1rbqkbnr/Pp2pppp/3P4/8/8/8/P1nQ1PPP/RNB1KBNR w - - 1 9";
+			   game.getFEN() == "1rbqkbnr/Pp2pppp/3P4/8/8/8/P1nQ1PPP/RNB1KBNR w - - 1 10";
 	}
 
 	bool legalPromotionsWork(const std::string &fen, const Position &from,
@@ -283,6 +339,49 @@ namespace
 		return true;
 	}
 
+	bool customPositionsKeepFenState()
+	{
+		Game game;
+		const std::string fen = "4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 18";
+		game.startFromFen(fen);
+		const auto moves = game.legalMovesFrom(Position("d4"));
+		if (std::find(moves.begin(), moves.end(), Position("e3")) == moves.end())
+			return false;
+		game.makeMove(Position("d4"), Position("e3"));
+		if (game.getFEN() != "4k3/8/8/8/8/4p3/8/4K3 w - - 0 19")
+			return false;
+		game.undoMove();
+		if (game.getFEN() != fen || game.getLastMove())
+			return false;
+		game.startFromFen("4k3/8/8/8/8/8/8/4K2R w K - 5 12");
+		game.makeMove(Position("e1"), Position("g1"));
+		if (game.getFEN() != "4k3/8/8/8/8/8/8/5RK1 b - - 6 12")
+			return false;
+		game.startFromFen("7k/6Q1/5K2/8/8/8/8/8 b - - 0 1");
+		return game.isGameOver() && game.getResult() == ChessGameResult::Checkmate;
+	}
+
+	bool rejectsInvalidCustomPositions()
+	{
+		for (const char *fen : {"8/8/8/8/8/8/8/8 w - - 0 1",
+			 "k7/8/8/8/8/8/8/4K3 w K - 0 1",
+			 "k7/8/8/8/8/8/8/4K3 w - a6 0 1",
+			 "8/8/8/8/8/8/4k3/4K3 w - - 0 1",
+			 "k7/8/8/8/8/8/8/P3K3 w - - 0 1",
+			 "k7/8/8/8/8/8/8/4K4 w - - 0 1",
+			 "k7/8/8/8/8/8/8/4K3 x - - 0 1"})
+		{
+			try
+			{
+				Game game;
+				game.startFromFen(fen);
+				return false;
+			}
+			catch (const std::exception &) {}
+		}
+		return true;
+	}
+
 	bool runTest(const std::string &name, bool result)
 	{
 		std::cout << (result ? "PASS: " : "FAIL: ") << name << '\n';
@@ -293,6 +392,8 @@ namespace
 int main()
 {
 	bool allPassed = true;
+	allPassed &= runTest("custom starts preserve FEN rights, turn and counters", customPositionsKeepFenState());
+	allPassed &= runTest("invalid custom starts are rejected", rejectsInvalidCustomPositions());
 
 	allPassed &= runTest("black rook checks white king",
 						 isCheck(Color::White, std::make_unique<Rook>(Color::Black), Position(4, 0)));
@@ -337,6 +438,11 @@ int main()
 						 aNewGameClearsMoveHistory());
 	allPassed &= runTest("loading a FEN clears move history",
 						 loadingFenClearsMoveHistory());
+	allPassed &= runTest("undo restores castling rights and move counters",
+						 undoRestoresCastlingRightsAndMoveCounters());
+	allPassed &= runTest("king positions follow FEN, trial moves, and undo", kingPositionFollowsTrialMoves());
+	allPassed &= runTest("undo restores en passant and the preceding move",
+						 undoRestoresEnPassant());
 
 	allPassed &= runTest("rejected promotions preserve the pawn, captures, and game state",
 						 rejectedPromotionsPreservePosition());

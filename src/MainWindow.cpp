@@ -6,12 +6,14 @@
 #include "game/GamePanel.hpp"
 #include "pages/SettingsPage.hpp"
 #include "pages/StartPage.hpp"
+#include "pages/PositionEditor.hpp"
 #include "theme/Theme.hpp"
 
 #include <QDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMessageBox>
 #include <QResizeEvent>
 #include <QSettings>
 #include <QStackedWidget>
@@ -112,7 +114,21 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 	m_settingsPage = new SettingsPage(m_stack);
 	m_stack->addWidget(m_startPage);
 	m_stack->addWidget(m_settingsPage);
-	connect(m_startPage, &StartPage::modeSelected, this, &MainWindow::selectMode);
+	connect(m_startPage, &StartPage::setupRequested, this, [this]
+	{
+		PositionEditor editor(m_pendingFen, this);
+		if (editor.exec() == QDialog::Accepted)
+		{
+			m_pendingFen = editor.appliedPosition();
+			m_startPage->setCustomPosition(m_pendingFen);
+		}
+	});
+	connect(m_startPage, &StartPage::modeSelected, this, [this](GameMode mode) { selectMode(mode, true); });
+	connect(m_startPage, &StartPage::resumeRequested, this, [this]
+	{
+		m_stack->setCurrentWidget(m_gamePage);
+		updateNavigation();
+	});
 	connect(m_settingsPage, &SettingsPage::settingsSaved, this, &MainWindow::saveSettings);
 	connect(m_settingsPage, &SettingsPage::backRequested, this, &MainWindow::closeSettings);
 	connect(m_settingsPage, &SettingsPage::themeChanged, this, &MainWindow::applyTheme);
@@ -167,9 +183,10 @@ QWidget *MainWindow::createSidebar()
 	return sidebar;
 }
 
-void MainWindow::selectMode(GameMode mode)
+void MainWindow::selectMode(GameMode mode, bool startNew)
 {
-	if (m_gamePage && m_mode == mode)
+	if (!startNew && m_gamePage && m_mode == mode &&
+		(m_stack->currentWidget() != m_startPage || !m_pendingFen))
 	{
 		m_stack->setCurrentWidget(m_gamePage);
 		updateNavigation();
@@ -211,21 +228,37 @@ void MainWindow::selectMode(GameMode mode)
 
 void MainWindow::startGame(GameMode mode, int depth, Color color)
 {
+	const bool vsComputer = mode == GameMode::VsStockfish;
+	const bool blackAtBottom = vsComputer && color == Color::Black;
+	auto *page = new QWidget(m_stack);
+	auto *scene = new ChessScene(page, blackAtBottom);
+	GameController *controller;
+	try
+	{
+		controller = new GameController(scene, page, mode, depth, m_soundEnabled, color, m_pendingFen);
+	}
+	catch (const std::exception &e)
+	{
+		delete page;
+		showHome();
+		QMessageBox::warning(this, tr("Cannot start game"), QString::fromUtf8(e.what()));
+		return;
+	}
+
 	releaseGame();
+	m_gamePage = page;
+	m_scene = scene;
+	m_controller = controller;
 	m_mode = mode;
 	m_sessionDepth = depth;
 	m_sessionColor = color;
-	m_gamePage = new QWidget(m_stack);
 	auto *layout = new QVBoxLayout(m_gamePage);
 	layout->setContentsMargins(22, 18, 22, 22);
 	layout->setSpacing(12);
-	const bool vsComputer = mode == GameMode::VsStockfish;
-	const bool blackAtBottom = vsComputer && color == Color::Black;
 	layout->addWidget(heading(vsComputer ? tr("Play vs Computer") : tr("Local game"), m_gamePage));
 
 	auto *body = new QHBoxLayout;
 	body->setSpacing(16);
-	m_scene = new ChessScene(m_gamePage, blackAtBottom);
 	auto *view = new ChessView(m_scene);
 	m_whiteCard = new PlayerCard(vsComputer ? (blackAtBottom ? tr("Stockfish") : tr("You")) : tr("White"), true);
 	m_blackCard = new PlayerCard(vsComputer ? (blackAtBottom ? tr("You") : tr("Stockfish")) : tr("Black"), false);
@@ -235,10 +268,12 @@ void MainWindow::startGame(GameMode mode, int depth, Color color)
 	body->addWidget(m_gamePanel, 2);
 	layout->addLayout(body, 1);
 
-	m_controller = new GameController(m_scene, m_gamePage, mode, depth, m_soundEnabled, color);
+	m_pendingFen.reset();
+	m_startPage->setCustomPosition(m_pendingFen);
 	connect(m_controller, &GameController::presentationChanged, this, &MainWindow::updateGamePage);
 	connect(m_controller, &GameController::gameEnded, this, &MainWindow::showGameResult);
 	connect(m_gamePanel, &GamePanel::positionRequested, m_controller, &GameController::viewPosition);
+	connect(m_gamePanel, &GamePanel::undoRequested, m_controller, &GameController::undoMove);
 	connect(m_gamePanel, &GamePanel::newGameRequested, this, &MainWindow::showHome);
 	connect(m_gamePanel, &GamePanel::flipRequested, board, [board, scene = m_scene]
 	{
@@ -273,7 +308,6 @@ void MainWindow::releaseGame()
 void MainWindow::showHome()
 {
 	m_stack->setCurrentWidget(m_startPage);
-	releaseGame();
 	updateNavigation();
 }
 
@@ -339,6 +373,7 @@ void MainWindow::updateNavigation()
 {
 	QWidget *current = m_stack->currentWidget();
 	const bool game = m_gamePage && current == m_gamePage;
+	m_startPage->setResumeAvailable(m_gamePage != nullptr);
 	m_home->setChecked(current == m_startPage);
 	m_local->setChecked(game && m_mode == GameMode::TwoPlayers);
 	m_computer->setChecked(game && m_mode == GameMode::VsStockfish);

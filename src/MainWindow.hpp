@@ -4,6 +4,8 @@
 #include "chess/utils/Color.hpp"
 
 #include <QMainWindow>
+#include <optional>
+#include <string>
 
 class ActionButton;
 class ChessScene;
@@ -25,7 +27,8 @@ public:
 
 private:
 	QWidget *createSidebar();
-	void selectMode(GameMode mode);
+	std::optional<std::string> m_pendingFen;
+	void selectMode(GameMode mode, bool startNew = false);
 	void startGame(GameMode mode, int depth, Color color);
 	void releaseGame();
 	void showHome();

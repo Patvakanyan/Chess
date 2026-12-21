@@ -8,6 +8,7 @@
 class CaptureStrip;
 class GameController;
 class QLabel;
+class QPushButton;
 class QTableWidget;
 
 class PlayerCard : public QFrame
@@ -32,6 +33,7 @@ public:
 
 signals:
 	void positionRequested(int index);
+	void undoRequested();
 	void flipRequested();
 	void newGameRequested();
 
@@ -41,5 +43,6 @@ private:
 	QLabel *m_empty;
 	QLabel *m_computerMove = nullptr;
 	QTableWidget *m_moves;
+	QPushButton *m_undo;
 	int m_shownMoves = 0;
 };

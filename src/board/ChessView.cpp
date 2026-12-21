@@ -81,7 +81,7 @@ void ChessView::fitScene()
 	const qreal side = qMin(viewport()->width(), viewport()->height());
 	if (side > 0)
 	{
-		const qreal scale = side / ChessScene::kBoardPixels;
+		const qreal scale = side / scene()->sceneRect().width();
 		setTransform(QTransform::fromScale(scale, scale));
 		centerOn(scene()->sceneRect().center());
 	}

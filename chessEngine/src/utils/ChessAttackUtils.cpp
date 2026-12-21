@@ -152,13 +152,7 @@ bool isSquareAttacked(const Board &board, const Position &pos, Color color)
 
 bool isInCheck(const Board &board, Color color)
 {
-	Position kingPos = findPiece(board, color, PieceType::KING);
-	if (kingPos.getX() == -1)
-	{
-		throw std::runtime_error("King not found on the board.");
-	}
-	Color opponentColor = oppositeColor(color);
-	return isSquareAttacked(board, kingPos, opponentColor);
+	return isSquareAttacked(board, board.kingPosition(color), oppositeColor(color));
 }
 
 } // namespace ChessAttackUtils

@@ -36,13 +36,13 @@ namespace
 				state.castling.blackQueenside = false;
 			}
 		}
-		else if (move.getPieceType() == PieceType::ROOK &&
+		else if (move.getPieceType() == PieceType::ROOK && move.getFrom().getX() == (color == Color::White ? 7 : 0) &&
 				 (move.getFrom().getY() == 0 || move.getFrom().getY() == 7))
 		{
 			revokeCastlingRight(state, color, move.getFrom().getY());
 		}
 
-		if (move.getCapturedPieceType() == PieceType::ROOK &&
+		if (move.getCapturedPieceType() == PieceType::ROOK && move.getCapturedPosition().getX() == (color == Color::White ? 0 : 7) &&
 			(move.getCapturedPosition().getY() == 0 || move.getCapturedPosition().getY() == 7))
 		{
 			const Color capturedColor = oppositeColor(color);
@@ -71,6 +71,7 @@ void Game::FENToBoard(const std::string &fen)
 {
 	ChessFenUtils::FENToBoard(fen, board_, state_);
 	moveHistory_.clear();
+	initialPawnMove_.reset();
 	gameOver_ = false;
 	result_ = ChessGameResult::Ongoing;
 	fen_ = ChessFenUtils::boardToFEN(board_, state_);
@@ -80,12 +81,9 @@ void Game::undoMove()
 {
 	if (moveHistory_.empty())
 		throw InvalidMoveException("No moves to undo.");
-	const Move &lastMove = moveHistory_.back();
-	state_.halfMoveClock = lastMove.getPreviousHalfMoveClock();
-	state_.turn = oppositeColor(state_.turn);
-	if (state_.turn == Color::Black && state_.fullMoveNumber > 1)
-		--state_.fullMoveNumber;
-	lastMove.undoMove(board_);
+	const MoveHistoryEntry &entry = moveHistory_.back();
+	entry.move.undoMove(board_);
+	state_ = entry.previousState;
 	moveHistory_.pop_back();
 	fen_ = ChessFenUtils::boardToFEN(board_, state_);
 	gameOver_ = false;
@@ -97,12 +95,31 @@ void Game::startGame(bool startEngine)
 	gameOver_ = false;
 	result_ = ChessGameResult::Ongoing;
 	moveHistory_.clear();
+	initialPawnMove_.reset();
 	board_.initializeBoard();
 	state_ = GameState();
-	ChessFenUtils::FENToBoard("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", board_, state_);
+	ChessFenUtils::FENToBoard(ChessFenUtils::startingFen, board_, state_);
 	fen_ = ChessFenUtils::boardToFEN(board_, state_);
 	if (startEngine)
 		stockfishEngine_.startEngine();
+}
+
+const Move *Game::previousMoveForRules() const
+{
+	if (const Move *move = getLastMove())
+		return move;
+	if (initialPawnMove_.has_value())
+		return &initialPawnMove_.value();
+	return nullptr;
+}
+
+void Game::startFromFen(const std::string &fen)
+{
+	ChessFenUtils::validateStartingFen(fen);
+	FENToBoard(fen);
+	if (state_.enPassantTarget)
+		initialPawnMove_ = Move::precedingPawnMove(*state_.enPassantTarget, state_.turn);
+	updateResult();
 }
 
 int Game::getHalfMoveClock() const
@@ -137,25 +154,30 @@ void Game::makeMove(const Position &from, const Position &to, PieceType promotio
 	}
 	// Promotion replaces the pawn, so do not use its pointer after makeMove.
 	const Color movingColor = pieceToMove->getColor();
-	Move move(from, to);
+	const Move *previousMove = previousMoveForRules();
+	moveHistory_.push_back({Move(from, to), state_});
+	Move &move = moveHistory_.back().move;
 	try
 	{
-		const Move *lastMove = moveHistory_.empty()
-								   ? nullptr
-								   : &moveHistory_.back();
-		move.makeMove(board_, lastMove, promotionType);
+		move.makeMove(board_, previousMove, promotionType);
 	}
 	catch (const InvalidMoveException &e)
 	{
+		moveHistory_.pop_back();
 		throw InvalidMoveException("Invalid move: " + std::string(e.what()));
 	}
 	catch (const InvalidPositionException &e)
 	{
+		moveHistory_.pop_back();
 		throw InvalidPositionException("Invalid position: " + std::string(e.what()));
+	}
+	catch (...)
+	{
+		moveHistory_.pop_back();
+		throw;
 	}
 	state_.turn = oppositeColor(state_.turn);
 	updateCastlingRights(state_, move, movingColor);
-	moveHistory_.push_back(move);
 	state_.enPassantTarget.reset();
 	if (move.getPieceType() == PieceType::PAWN &&
 		std::abs(move.getFrom().getX() - move.getTo().getX()) == 2)
@@ -164,14 +186,19 @@ void Game::makeMove(const Position &from, const Position &to, PieceType promotio
 										  move.getFrom().getY());
 	}
 
-	if (state_.turn == Color::Black)
+	if (movingColor == Color::Black)
 		state_.fullMoveNumber++;
 	state_.halfMoveClock = (move.getPieceType() == PieceType::PAWN ||
 							move.getCapturedPieceType() != PieceType::NONE)
 							   ? 0
 							   : state_.halfMoveClock + 1;
 	fen_ = ChessFenUtils::boardToFEN(board_, state_);
-	const Move *lastMove = &moveHistory_.back();
+	updateResult();
+}
+
+void Game::updateResult()
+{
+	const Move *lastMove = previousMoveForRules();
 	if (ChessGameRules::isCheckmate(board_, state_.turn, lastMove))
 		result_ = ChessGameResult::Checkmate;
 	else if (ChessGameRules::isStalemate(board_, state_.turn, lastMove))
@@ -190,7 +217,7 @@ std::vector<Position> Game::legalMovesFrom(const Position &from)
 		return {};
 
 	return ChessGameRules::legalMovesFrom(
-		board_, from, getLastMove(),
+		board_, from, previousMoveForRules(),
 		canCastle(piece->getColor(), false),
 		canCastle(piece->getColor(), true));
 }
@@ -212,7 +239,7 @@ Color Game::getCurrentTurn() const
 
 const Move *Game::getLastMove() const
 {
-	return moveHistory_.empty() ? nullptr : &moveHistory_.back();
+	return moveHistory_.empty() ? nullptr : &moveHistory_.back().move;
 }
 
 bool Game::canCastle(Color color, bool kingside) const
@@ -239,17 +266,17 @@ void Game::printFEN(std::ostream &out) const
 
 void Game::printMoves(std::ostream &out) const
 {
-	const std::vector<Move> &moves = moveHistory_;
-	if (moves.empty())
+	if (moveHistory_.empty())
 	{
 		out << "No moves have been made yet.\n";
 		return;
 	}
 
 	out << "Move History:\n";
-	for (size_t i = 0; i < moves.size(); ++i)
+	for (size_t i = 0; i < moveHistory_.size(); ++i)
 	{
-		out << i + 1 << ". " << moves[i].getFrom().toString()
-			<< " -> " << moves[i].getTo().toString() << '\n';
+		const Move &move = moveHistory_[i].move;
+		out << i + 1 << ". " << move.getFrom().toString()
+			<< " -> " << move.getTo().toString() << '\n';
 	}
 }

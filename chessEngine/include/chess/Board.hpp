@@ -16,6 +16,7 @@ class Board
 {
 private:
 	Square squares_[8][8];
+	Position kings_[2] = {Position(-1, -1), Position(-1, -1)};
 	void printPieceTypes(const Position &position) const;
 
 public:
@@ -25,7 +26,7 @@ public:
 	Board(Board &&other) = delete;
 	Board &operator=(Board &&other) = delete;
 	~Board() = default;
-	Square *operator[](size_t index);
+	Position kingPosition(Color color) const;
 	const Square *operator[](size_t index) const;
 
 	void placePiece(std::unique_ptr<Piece> piece, const Position &position);

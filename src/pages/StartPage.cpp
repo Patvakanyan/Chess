@@ -2,6 +2,7 @@
 #include "board/ChessScene.hpp"
 #include "board/ChessView.hpp"
 #include "theme/Theme.hpp"
+#include "chess/utils/ChessUtils.hpp"
 
 #include <QFrame>
 #include <QLabel>
@@ -58,39 +59,36 @@ StartPage::StartPage(QWidget *parent) : QWidget(parent)
 	selection->addWidget(title);
 	selection->addWidget(hint);
 	selection->addSpacing(14);
+	m_resume = new QPushButton(tr("Continue game"), this);
+	m_resume->setProperty("primary", true);
+	m_resume->hide();
+	connect(m_resume, &QPushButton::clicked, this, &StartPage::resumeRequested);
+	selection->addWidget(m_resume);
 	selection->addWidget(local);
 	selection->addWidget(stockfish);
+	m_setup = new QPushButton(tr("Setup Board"), this);
+	selection->addWidget(m_setup);
+	connect(m_setup, &QPushButton::clicked, this, &StartPage::setupRequested);
 	selection->addStretch();
 
 	auto *preview = new QFrame(this);
 	preview->setProperty("panel", true);
 	auto *previewLayout = new QVBoxLayout(preview);
 	previewLayout->setContentsMargins(12, 12, 12, 12);
-	auto *scene = new ChessScene(preview);
-	ChessScene::PositionView artwork;
-	using Kind = PieceKind;
-	artwork.board[0][6] = PieceView{Kind::King, false};
-	artwork.board[0][5] = PieceView{Kind::Rook, false};
-	artwork.board[1][5] = PieceView{Kind::Pawn, false};
-	artwork.board[1][7] = PieceView{Kind::Pawn, false};
-	artwork.board[2][6] = PieceView{Kind::Pawn, false};
-	artwork.board[3][3] = PieceView{Kind::Bishop, false};
-	artwork.board[4][4] = PieceView{Kind::Knight, true};
-	artwork.board[5][2] = PieceView{Kind::Queen, true};
-	artwork.board[6][1] = PieceView{Kind::Pawn, true};
-	artwork.board[6][5] = PieceView{Kind::Pawn, true};
-	artwork.board[6][7] = PieceView{Kind::Pawn, true};
-	artwork.board[7][6] = PieceView{Kind::King, true};
-	scene->showPosition(artwork);
-	scene->setInteractive(false);
-	auto *view = new ChessView(scene, preview);
+	m_previewScene = new ChessScene(preview);
+	m_previewScene->setInteractive(false);
+	auto *view = new ChessView(m_previewScene, preview);
 	view->setFocusPolicy(Qt::NoFocus);
 	view->setAttribute(Qt::WA_TransparentForMouseEvents);
-	view->setAccessibleName(tr("Sample chess position"));
+	view->setAccessibleName(tr("Starting position"));
 	view->setAccessibleDescription({});
 	view->setToolTip({});
 	view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-	previewLayout->addWidget(view);
+	previewLayout->addWidget(view, 1);
+	m_turn = new QLabel(preview);
+	m_turn->setAlignment(Qt::AlignCenter);
+	previewLayout->addWidget(m_turn);
+	setCustomPosition(std::nullopt);
 
 	auto *body = new QHBoxLayout;
 	body->setSpacing(32);
@@ -101,4 +99,17 @@ StartPage::StartPage(QWidget *parent) : QWidget(parent)
 	layout->addStretch(1);
 	layout->addLayout(body, 7);
 	layout->addStretch(1);
+}
+
+void StartPage::setCustomPosition(const std::optional<std::string> &fen)
+{
+	GameState state;
+	m_previewScene->showLayout(ChessFenUtils::parse(fen.value_or(ChessFenUtils::startingFen), state));
+	m_turn->setText(state.turn == Color::White ? tr("White to move") : tr("Black to move"));
+	m_setup->setText(fen ? tr("Setup Board · Custom position") : tr("Setup Board"));
+}
+
+void StartPage::setResumeAvailable(bool available)
+{
+	m_resume->setVisible(available);
 }

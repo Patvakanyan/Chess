@@ -9,6 +9,7 @@
 #include "chess/exceptions/InvalidMoveException.hpp"
 #include "chess/exceptions/InvalidPositionException.hpp"
 #include "chess/utils/ChessGameResult.hpp"
+#include <deque>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -16,15 +17,23 @@
 class Game
 {
 private:
+	struct MoveHistoryEntry
+	{
+		Move move;
+		GameState previousState;
+	};
+
 	Board board_;
-	std::vector<Move> moveHistory_;
+	std::deque<MoveHistoryEntry> moveHistory_;
 
 	GameState state_;
 	std::string fen_;
 	bool gameOver_;
 	ChessGameResult result_;
 	StockfishEngine stockfishEngine_;
-	void prepareBoard();
+	std::optional<Move> initialPawnMove_;
+	const Move *previousMoveForRules() const;
+	void updateResult();
 
 public:
 	Game(std::string fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
@@ -39,6 +48,8 @@ public:
 
 	void FENToBoard(const std::string &fen);
 	int getHalfMoveClock() const;
+	long long fullMoveNumber() const { return state_.fullMoveNumber; }
+	void startFromFen(const std::string &fen);
 
 	StockfishEngine &getStockfishEngine() ;
 	const std::string &getFEN() const;

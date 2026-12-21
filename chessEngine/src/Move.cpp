@@ -26,6 +26,14 @@ Move::Move(const Position &from, const Position &to, PieceType promotionType)
 {
 }
 
+Move Move::precedingPawnMove(const Position &target, Color sideToMove)
+{
+	const int direction = sideToMove == Color::White ? 1 : -1;
+	Move move(Position(target.getX() - direction, target.getY()), Position(target.getX() + direction, target.getY()));
+	move.pieceType_ = PieceType::PAWN;
+	return move;
+}
+
 const Position &Move::getFrom() const
 {
 	return from_;
@@ -98,15 +106,12 @@ void Move::setPreviousHalfMoveClock(int halfMoveClock)
 	previousHalfMoveClock_ = halfMoveClock;
 }
 
-void Move::prepareMove(Board &board, Square *toSquare, Piece *pieceToMove)
+void Move::prepareMove(const Board &board, Piece *pieceToMove)
 {
-	Square *captureSquare = customMoveType_ == CustomMoveType::EN_PASSANT
-								? &board[from_.getX()][to_.getY()]
-								: toSquare;
-	const Piece *capturedPiece = captureSquare->getPiece();
 	capturedPosition_ = customMoveType_ == CustomMoveType::EN_PASSANT
 							? Position(from_.getX(), to_.getY())
 							: to_;
+	const Piece *capturedPiece = board[capturedPosition_.getX()][capturedPosition_.getY()].getPiece();
 	movingPieceHasMoved_ = 0;
 
 	if (capturedPiece != nullptr && capturedPiece->getType() != PieceType::KING)
@@ -129,66 +134,52 @@ void Move::prepareMove(Board &board, Square *toSquare, Piece *pieceToMove)
 	}
 }
 
-void Move::executeMove(Board &board, Square *fromSquare, Square *toSquare,
-					   PieceType promotionType)
+void Move::executeMove(Board &board, PieceType promotionType)
 {
-	Square *captureSquare = customMoveType_ == CustomMoveType::EN_PASSANT
-								? &board[from_.getX()][to_.getY()]
-								: toSquare;
-	std::unique_ptr<Piece> movingPiece = fromSquare->releasePiece();
-	std::unique_ptr<Piece> capturedPieceOwner = captureSquare->releasePiece();
-	toSquare->setPiece(std::move(movingPiece));
+	const Color color = board[from_.getX()][from_.getY()].getPiece()->getColor();
+	auto movingPiece = board.removePiece(from_);
+	auto capturedPieceOwner = board.removePiece(capturedPosition_);
+	board.placePiece(std::move(movingPiece), to_);
 
-	Square *rookFromSquare = nullptr;
-	Square *rookToSquare = nullptr;
-	if (customMoveType_ == CustomMoveType::CASTLE_KINGSIDE)
-	{
-		rookFromSquare = &board[from_.getX()][7];
-		rookToSquare = &board[from_.getX()][5];
-	}
-	else if (customMoveType_ == CustomMoveType::CASTLE_QUEENSIDE)
-	{
-		rookFromSquare = &board[from_.getX()][0];
-		rookToSquare = &board[from_.getX()][3];
-	}
+	const bool kingside = customMoveType_ == CustomMoveType::CASTLE_KINGSIDE;
+	const bool castling = kingside || customMoveType_ == CustomMoveType::CASTLE_QUEENSIDE;
+	const Position rookFrom(from_.getX(), kingside ? 7 : 0);
+	const Position rookTo(from_.getX(), kingside ? 5 : 3);
 	if (customMoveType_ == CustomMoveType::PROMOTION)
 	{
-		Color color = toSquare->getPiece()->getColor();
 		std::unique_ptr<Piece> promotedPiece =
 			ChessPieceFactory::createPromotedPiece(promotionType, color);
 		if (promotedPiece == nullptr)
 			throw InvalidMoveException("Invalid promotion piece.");
 		// Retain the pawn so a rejected promotion restores the original piece.
-		movingPiece = toSquare->releasePiece();
-		toSquare->setPiece(std::move(promotedPiece));
+		movingPiece = board.removePiece(to_);
+		board.placePiece(std::move(promotedPiece), to_);
 	}
 
-	if (rookFromSquare != nullptr)
+	if (castling)
 	{
-		std::unique_ptr<Piece> rook = rookFromSquare->releasePiece();
-		rookToSquare->setPiece(std::move(rook));
+		std::unique_ptr<Piece> rook = board.removePiece(rookFrom);
+		board.placePiece(std::move(rook), rookTo);
 	}
 
-	if (ChessAttackUtils::isInCheck(board, toSquare->getPiece()->getColor()))
+	if (ChessAttackUtils::isInCheck(board, color))
 	{
-		if (rookFromSquare != nullptr)
+		if (castling)
 		{
-			std::unique_ptr<Piece> rook = rookToSquare->releasePiece();
-			rookFromSquare->setPiece(std::move(rook));
+			std::unique_ptr<Piece> rook = board.removePiece(rookTo);
+			board.placePiece(std::move(rook), rookFrom);
 		}
 		if (movingPiece == nullptr)
-			movingPiece = toSquare->releasePiece();
-		fromSquare->setPiece(std::move(movingPiece));
-		captureSquare->setPiece(std::move(capturedPieceOwner));
+			movingPiece = board.removePiece(to_);
+		board.placePiece(std::move(movingPiece), from_);
+		board.placePiece(std::move(capturedPieceOwner), capturedPosition_);
 		throw InvalidMoveException("Move puts your king in check.");
 	}
 }
 
 void Move::makeMove(Board &board, const Move *lastMove, PieceType promotionType)
 {
-	Square *fromSquare = &board[from_.getX()][from_.getY()];
-	Square *toSquare = &board[to_.getX()][to_.getY()];
-	Piece *pieceToMove = fromSquare->getPiece();
+	Piece *pieceToMove = board[from_.getX()][from_.getY()].getPiece();
 
 	if (pieceToMove != nullptr && pieceToMove->getType() == PieceType::KING &&
 		ChessMoveUtils::isCastleKingside(board, from_, to_))
@@ -205,15 +196,13 @@ void Move::makeMove(Board &board, const Move *lastMove, PieceType promotionType)
 
 	ChessMoveUtils::validateMove(board, from_, to_, pieceToMove,
 								 customMoveType_, promotionType);
-	prepareMove(board, toSquare, pieceToMove);
-	executeMove(board, fromSquare, toSquare, promotionType);
+	prepareMove(board, pieceToMove);
+	executeMove(board, promotionType);
 }
 
 void Move::undoMove(Board &board) const
 {
-	Square *fromSquare = &board[from_.getX()][from_.getY()];
-	Square *toSquare = &board[to_.getX()][to_.getY()];
-	std::unique_ptr<Piece> movingPiece = toSquare->releasePiece();
+	std::unique_ptr<Piece> movingPiece = board.removePiece(to_);
 	if (movingPiece == nullptr)
 		throw std::runtime_error("Cannot undo a move without a piece on its destination.");
 
@@ -229,27 +218,26 @@ void Move::undoMove(Board &board) const
 			ChessPieceFactory::createPiece(PieceType::PAWN, movingPiece->getColor());
 		movingPiece = std::move(pawn);
 	}
-	fromSquare->setPiece(std::move(movingPiece));
+	board.placePiece(std::move(movingPiece), from_);
 
 	if (wasCastling)
 	{
 		const int rookFromColumn = to_.getY() == 6 ? 5 : 3;
 		const int rookToColumn = to_.getY() == 6 ? 7 : 0;
 		std::unique_ptr<Piece> rook =
-			board[from_.getX()][rookFromColumn].releasePiece();
+			board.removePiece(Position(from_.getX(), rookFromColumn));
 		if (rook == nullptr)
 			throw std::runtime_error("Cannot undo castling without a rook.");
-		board[from_.getX()][rookToColumn].setPiece(std::move(rook));
+		board.placePiece(std::move(rook), Position(from_.getX(), rookToColumn));
 	}
 
 	if (capturedPieceType_ != PieceType::NONE)
 	{
-		const Color movingColor = fromSquare->getPiece()->getColor();
+		const Color movingColor = board[from_.getX()][from_.getY()].getPiece()->getColor();
 		const Color capturedColor = oppositeColor(movingColor);
 		std::unique_ptr<Piece> capturedPiece =
 			ChessPieceFactory::createPiece(capturedPieceType_, capturedColor);
-		board[capturedPosition_.getX()][capturedPosition_.getY()]
-			.setPiece(std::move(capturedPiece));
+		board.placePiece(std::move(capturedPiece), capturedPosition_);
 	}
 }
 

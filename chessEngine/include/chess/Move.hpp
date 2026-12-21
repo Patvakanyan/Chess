@@ -29,12 +29,12 @@ private:
 
 private:
 	void setPieceType(Piece *piece);
-	void prepareMove(Board &board, Square *toSquare, Piece *pieceToMove);
-	void executeMove(Board &board, Square *fromSquare, Square *toSquare,
-					 PieceType promotionType);
+	void prepareMove(const Board &board, Piece *pieceToMove);
+	void executeMove(Board &board, PieceType promotionType);
 
 public:
 	Move();
+	static Move precedingPawnMove(const Position &target, Color sideToMove);
 	Move(const Position &from, const Position &to,
 		 PieceType promotionType = PieceType::NONE);
 

@@ -6,6 +6,7 @@
 #include "chess/utils/EnumPiece.hpp"
 #include "chess/Move.hpp"
 #include "chess/GameState.hpp"
+#include <array>
 #include <string>
 #include <sstream>
 
@@ -55,6 +56,11 @@ namespace ChessPieceFactory
 
 namespace ChessFenUtils
 {
+	using Layout = std::array<std::array<char, 8>, 8>; 
+	inline constexpr const char *startingFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	void validateStartingFen(const std::string &fen);
+	Layout parse(const std::string &fen, GameState &state);
+	std::string format(const Layout &layout, const GameState &state);
 	PieceType charToPieceType(char c);
 	void FENToBoard(const std::string &fen, Board &board, GameState &state);
 	std::string getCastlingRights(const GameState &state);

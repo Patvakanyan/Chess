@@ -18,5 +18,5 @@ struct GameState
 	CastlingRights castling;
 	std::optional<Position> enPassantTarget;
 	int halfMoveClock = 0;
-	int fullMoveNumber = 1;
+	long long fullMoveNumber = 1;
 };

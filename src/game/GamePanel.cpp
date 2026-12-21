@@ -215,6 +215,9 @@ GamePanel::GamePanel(int stockfishDepth, QWidget *parent) : QFrame(parent)
 	}
 
 	layout->addWidget(rule(this));
+	m_undo = new ActionButton(tr("Undo move"), Theme::Icon::Undo, ActionButton::Kind::Standard, this);
+	m_undo->setToolTip(stockfishDepth > 0 ? tr("Take back your last move and any computer reply") : tr("Take back the last move"));
+	layout->addWidget(m_undo);
 	auto *flip = new ActionButton(tr("Flip board"), Theme::Icon::Flip, ActionButton::Kind::Standard, this);
 	auto *newGame = new ActionButton(tr("New game"), Theme::Icon::Plus, ActionButton::Kind::Primary, this);
 	layout->addWidget(flip);
@@ -223,11 +226,13 @@ GamePanel::GamePanel(int stockfishDepth, QWidget *parent) : QFrame(parent)
 	connect(m_moves, &QTableWidget::currentCellChanged, this,
 		[this](int row, int column)
 		{
-			const int ply = row * 2 + column;
-			if (row >= 0 && column > 0 && ply <= m_shownMoves)
+			const auto *item = m_moves->item(row, column);
+			const int ply = item ? item->data(Qt::UserRole).toInt() : 0;
+			if (ply > 0 && ply <= m_shownMoves)
 				emit positionRequested(ply);
 		});
 	connect(flip, &QPushButton::clicked, this, &GamePanel::flipRequested);
+	connect(m_undo, &QPushButton::clicked, this, &GamePanel::undoRequested);
 	connect(newGame, &QPushButton::clicked, this, &GamePanel::newGameRequested);
 }
 
@@ -236,30 +241,38 @@ void GamePanel::updateGame(const GameController &game)
 	const QSignalBlocker block(m_moves);
 	const int live = game.latestIndex();
 	const int viewed = game.viewedIndex();
+	const int offset = game.frame(0).turn == Color::Black ? 1 : 0;
+	m_undo->setEnabled(game.canUndo());
+	if (live < m_shownMoves)
+	{
+		m_moves->setRowCount(0);
+		m_shownMoves = 0;
+	}
 	while (m_shownMoves < live)
 	{
 		const int ply = ++m_shownMoves;
-		const int row = (ply - 1) / 2;
-		const int column = (ply - 1) % 2 + 1;
-		if (column == 1)
+		const int row = (ply - 1 + offset) / 2;
+		const int column = (ply - 1 + offset) % 2 + 1;
+		if (row >= m_moves->rowCount())
 		{
 			m_moves->insertRow(row);
-			auto *number = new QTableWidgetItem(QString::number(row + 1));
+			auto *number = new QTableWidgetItem(QString::number(game.startingMoveNumber() + row));
 			number->setFlags(Qt::ItemIsEnabled);
 			number->setTextAlignment(Qt::AlignCenter);
 			m_moves->setItem(row, 0, number);
 			auto *empty = new QTableWidgetItem;
 			empty->setFlags(Qt::NoItemFlags);
-			m_moves->setItem(row, 2, empty);
+			m_moves->setItem(row, column == 1 ? 2 : 1, empty);
 		}
 		auto *notation = new QTableWidgetItem(game.frame(ply).notation);
+		notation->setData(Qt::UserRole, ply);
 		notation->setTextAlignment(Qt::AlignCenter);
 		m_moves->setItem(row, column, notation);
 	}
 	m_empty->setVisible(live == 0);
 	if (viewed > 0)
 	{
-		auto *item = m_moves->item((viewed - 1) / 2, (viewed - 1) % 2 + 1);
+		auto *item = m_moves->item((viewed - 1 + offset) / 2, (viewed - 1 + offset) % 2 + 1);
 		m_moves->setCurrentItem(item, QItemSelectionModel::ClearAndSelect);
 		m_moves->scrollToItem(item);
 	}
@@ -280,10 +293,11 @@ void GamePanel::updateGame(const GameController &game)
 	}
 
 	m_position->setText(viewed == live ? tr("Live position")
-		: viewed == 0 ? tr("Starting position") : tr("Reviewing move %1").arg((viewed + 1) / 2));
-	if (m_computerMove && !game.computerMove().isEmpty())
+		: viewed == 0 ? tr("Starting position") : tr("Reviewing move %1").arg(game.startingMoveNumber() + (viewed - 1 + offset) / 2));
+	if (m_computerMove)
 	{
-		m_computerMove->setText(tr("Last engine move: %1").arg(game.computerMove()));
-		m_computerMove->show();
+		const QString move = game.computerMove();
+		m_computerMove->setText(tr("Last engine move: %1").arg(move));
+		m_computerMove->setVisible(!move.isEmpty());
 	}
 }

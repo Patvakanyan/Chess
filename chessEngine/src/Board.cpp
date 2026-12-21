@@ -9,8 +9,16 @@ void Board::placePiece(std::unique_ptr<Piece> piece, const Position &position)
 	if (!isValidPosition(position))
 		throw std::out_of_range("Piece position must be within the board.");
 
-	Square *square = &squares_[position.getX()][position.getY()];
-	square->setPiece(std::move(piece));
+	if (piece && piece->getType() == PieceType::KING)
+	{
+		const Position current = kings_[static_cast<size_t>(piece->getColor())];
+		if (isValidPosition(current) && current != position)
+			throw std::invalid_argument("A king of this color is already on the board.");
+	}
+	removePiece(position);
+	if (piece && piece->getType() == PieceType::KING)
+		kings_[static_cast<size_t>(piece->getColor())] = position;
+	squares_[position.getX()][position.getY()].setPiece(std::move(piece));
 }
 
 bool Board::isValidPosition(const Position &position) const
@@ -20,11 +28,12 @@ bool Board::isValidPosition(const Position &position) const
 	return (x >= 0 && x < 8 && y >= 0 && y < 8);
 }
 
-Square *Board::operator[](size_t index)
+Position Board::kingPosition(Color color) const
 {
-	if (index >= 8)
-		throw std::out_of_range("Row index must be between 0 and 7.");
-	return squares_[index];
+	const Position position = kings_[static_cast<size_t>(color)];
+	if (!isValidPosition(position))
+		throw std::runtime_error("King not found on the board.");
+	return position;
 }
 
 const Square *Board::operator[](size_t index) const
@@ -40,7 +49,10 @@ std::unique_ptr<Piece> Board::removePiece(const Position &position)
 		throw std::out_of_range("Piece position must be within the board.");
 
 	Square *square = &squares_[position.getX()][position.getY()];
-	return square->releasePiece();
+	auto piece = square->releasePiece();
+	if (piece && piece->getType() == PieceType::KING)
+		kings_[static_cast<size_t>(piece->getColor())] = Position(-1, -1);
+	return piece;
 }
 
 void Board::initializeBoard()
@@ -50,7 +62,7 @@ void Board::initializeBoard()
 		for (int j = 0; j < 8; ++j)
 		{
 			Color squareColor = ((i + j) % 2 == 0) ? Color::White : Color::Black;
-			squares_[i][j].setPiece(nullptr);
+			removePiece(Position(i, j));
 			squares_[i][j].setColor(squareColor);
 		}
 	}

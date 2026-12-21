@@ -46,6 +46,8 @@ qt_add_executable(appchessGui_2
     src/game/GamePanel.hpp
     src/pages/SettingsPage.cpp
     src/pages/SettingsPage.hpp
+    src/pages/PositionEditor.cpp
+    src/pages/PositionEditor.hpp
     src/pages/StartPage.cpp
     src/pages/StartPage.hpp
     src/theme/Theme.cpp

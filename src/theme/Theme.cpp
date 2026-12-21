@@ -97,6 +97,12 @@ namespace
 		case Glyph::Arrow:
 			line(5, 12, 19, 12); line(13, 6, 19, 12); line(19, 12, 13, 18);
 			break;
+		case Glyph::Undo:
+			line(4, 9, 9, 4); line(4, 9, 9, 14);
+			line(4, 9, 14, 9);
+			p.drawArc(QRectF(9, 9, 10, 10), -90 * 16, 180 * 16);
+			line(10, 19, 14, 19);
+			break;
 		}
 		p.restore();
 	}
