@@ -94,6 +94,11 @@ cmake --build build
 
 ## Under the hood
 
+- [Chess Engine presentation (PowerPoint)](./docs/Chess_Engine_Final.pptx)
+- [Chess app UML class diagram (PDF)](./docs/chess_app_class_diagram_updated.pdf)
+
+[![UML class diagram of the Qt app and chess engine](./docs/chess_app_class_diagram.png)](./docs/chess_app_class_diagram_updated.pdf)
+
 The Qt interface links to **`ChessCore`**, a static library containing the chess engine. A GUI controller connects user interactions to the engine, keeping Qt-specific code outside the engine implementation. Stockfish communicates through UCI.
 
 ```text
